@@ -7,8 +7,8 @@
   const CONFIG = {
     child: 'Storm',
     parents: { ina: 'Ina', joshua: 'Joshua' },
-    yearRange: [2025, 2026, 2027],
-    defaultYear: 2026,
+    yearRange: [2027],
+    defaultYear: 2027,
     weekdayLabels: ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'],
     monthLabels: [
       'Januar', 'Februar', 'Marts', 'April', 'Maj', 'Juni',
@@ -26,47 +26,6 @@
   // SFO format: [startMonth, startDay, endMonth, endDay]
   // -------------------------------------------------------------------------
   const YEAR_DATA = {
-    2025: {
-      school: [
-        ['Vinterferie', 2, 8, 2, 16],
-        ['Påskeferie', 4, 12, 4, 21],
-        ['Kristi Himmelfart', 5, 29, 6, 1],
-        ['Sommerferie', 6, 28, 8, 10],
-        ['Efterårsferie', 10, 11, 10, 19],
-        ['Juleferie', 12, 20, 12, 31],
-      ],
-      sfo: [
-        [2, 8, 2, 16],      // Vinterferie
-        [4, 12, 4, 21],     // Påskeferie
-        [5, 29, 5, 29],     // Kristi Himmelfart (torsdag, fri ofte lukket)
-        [6, 28, 7, 18],     // Sommerferie del 1
-        [8, 1, 8, 10],      // Sommerferie del 2
-        [10, 11, 10, 19],   // Efterårsferie
-        [12, 20, 12, 31],   // Juleferie (undtagen helligdage)
-      ],
-    },
-    2026: {
-      school: [
-        ['Juleferie', 1, 1, 1, 4],
-        ['Vinterferie', 2, 7, 2, 15],
-        ['Påskeferie', 3, 28, 4, 6],
-        ['Kristi Himmelfart', 5, 14, 5, 17],
-        ['Pinseferie', 5, 23, 5, 25],
-        ['Sommerferie', 6, 27, 8, 9],
-        ['Efterårsferie', 10, 10, 10, 18],
-        ['Juleferie', 12, 19, 12, 31],
-      ],
-      sfo: [
-        [1, 1, 1, 4],       // Juleferie (fra 2025)
-        [2, 7, 2, 15],      // Vinterferie
-        [3, 28, 4, 6],      // Påskeferie (undtagen helligdage)
-        [5, 14, 5, 14],     // Kristi Himmelfart (torsdag, fri ofte lukket)
-        [6, 27, 7, 12],     // Sommerferie del 1 (SFO lukket uge 29-31)
-        [8, 1, 8, 9],       // Sommerferie del 2
-        [10, 10, 10, 18],   // Efterårsferie
-        [12, 19, 12, 31],   // Juleferie (undtagen helligdage)
-      ],
-    },
     2027: {
       school: [
         ['Juleferie', 1, 1, 1, 4],
@@ -75,7 +34,7 @@
         ['Kristi Himmelfart', 5, 6, 5, 9],
         ['Pinseferie', 5, 15, 5, 17],
         ['Sommerferie', 6, 26, 8, 8],
-        ['Efterårsferie', 10, 9, 10, 17],
+        ['Efterårsferie', 10, 16, 10, 24],
         ['Juleferie', 12, 18, 12, 31],
       ],
       sfo: [
@@ -83,9 +42,9 @@
         [2, 13, 2, 21],     // Vinterferie
         [3, 20, 3, 29],     // Påskeferie (undtagen helligdage)
         [5, 6, 5, 6],       // Kristi Himmelfart (torsdag, fri ofte lukket)
-        [6, 26, 7, 16],     // Sommerferie del 1
-        [8, 1, 8, 8],       // Sommerferie del 2
-        [10, 9, 10, 17],    // Efterårsferie
+        [6, 26, 7, 11],     // Sommerferie del 1
+        [7, 31, 8, 8],      // Sommerferie del 2
+        [10, 16, 10, 24],   // Efterårsferie
         [12, 18, 12, 31],   // Juleferie (undtagen helligdage)
       ],
     },
@@ -250,6 +209,7 @@
 
   /** Is SFO open on this date? Checks against year's SFO open ranges. */
   function isSFOOpen(date, year) {
+    if (getPublicHolidays(year).get(dateKey(date))?.type === 'holiday') return false;
     const ranges = getSFORanges(year);
     const t = date.getTime();
     for (const r of ranges) {
@@ -292,7 +252,7 @@
       if (isoDay >= 6) continue; // weekends
 
       const parent = getParent(date);
-      const isHoliday = holidays.has(dateKey(date));
+      const isHoliday = holidays.get(dateKey(date))?.type === 'holiday';
       if (isHoliday) continue; // public holiday — already off work
 
       const schoolName = getSchoolHolidayName(date, schoolRanges);
