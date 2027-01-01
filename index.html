@@ -40,6 +40,14 @@
           <span class="legend__swatch legend__swatch--observance" aria-hidden="true"></span>
           Mærkedag
         </li>
+        <li class="legend__item" data-toggle="paid-day-off">
+          <span class="legend__swatch legend__swatch--paid-day-off" aria-hidden="true">15</span>
+          Joshua har fri med løn
+        </li>
+        <li class="legend__item legend__item--static">
+          <span class="legend__swatch legend__swatch--vacation" aria-hidden="true"></span>
+          Valgt feriedag
+        </li>
         <li class="legend__item" data-toggle="school">
           <span class="legend__swatch legend__swatch--school" aria-hidden="true"></span>
           Skoleferie
@@ -56,6 +64,12 @@
     </section>
 
     <section id="stats-section" class="stats" aria-label="Feriedage oversigt"></section>
+
+    <section class="vacation" aria-label="Joshuas ferie">
+      <h2 class="vacation__title">Joshuas ferie</h2>
+      <div id="vacation-balance" class="vacation__balance" aria-live="polite"></div>
+      <p id="vacation-storage-status" class="vacation__status" role="status"></p>
+    </section>
 
     <section id="year-grid" class="year-grid" aria-live="polite" aria-label="Årskalender"></section>
   </main>

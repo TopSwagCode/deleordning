@@ -9,6 +9,8 @@
     parents: { ina: 'Ina', joshua: 'Joshua' },
     yearRange: [2027],
     defaultYear: 2027,
+    vacationDays: 30,
+    carriedVacationDays: 5,
     weekdayLabels: ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'],
     monthLabels: [
       'Januar', 'Februar', 'Marts', 'April', 'Maj', 'Juni',
@@ -161,6 +163,55 @@
     return map;
   }
 
+  function getJoshuaPaidDaysOff(year) {
+    const easter = computeEaster(year);
+    return new Set([
+      dateKey(addDays(easter, 40)),
+      dateKey(new Date(year, 5, 5)),
+      dateKey(new Date(year, 11, 24)),
+      dateKey(new Date(year, 11, 31)),
+    ]);
+  }
+
+  function isVacationWorkday(date) {
+    const year = date.getFullYear();
+    return getISODay(date) <= 5
+      && getPublicHolidays(year).get(dateKey(date))?.type !== 'holiday'
+      && !getJoshuaPaidDaysOff(year).has(dateKey(date));
+  }
+
+  function loadVacationDays(year) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(`deleordning-vacation-${year}`) || '[]');
+      if (!Array.isArray(saved)) return new Set();
+      return new Set(saved.filter(key => {
+        if (typeof key !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+        const [savedYear, month, day] = key.split('-').map(Number);
+        const date = new Date(savedYear, month - 1, day);
+        return savedYear === year && dateKey(date) === key && isVacationWorkday(date);
+      }));
+    } catch (error) {
+      return new Set();
+    }
+  }
+
+  function saveVacationDays() {
+    const status = document.getElementById('vacation-storage-status');
+    try {
+      localStorage.setItem(`deleordning-vacation-${state.year}`, JSON.stringify([...state.vacationDays]));
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = 'Feriedagene kunne ikke gemmes i browseren.';
+    }
+  }
+
+  function renderVacationBalance() {
+    const total = CONFIG.vacationDays + CONFIG.carriedVacationDays;
+    const used = state.vacationDays.size;
+    document.getElementById('vacation-balance').textContent =
+      `${used} brugt · ${total - used} tilbage · ${total} i alt`;
+  }
+
   // -------------------------------------------------------------------------
   // School holidays — explicit per-year date ranges
   // -------------------------------------------------------------------------
@@ -241,6 +292,7 @@
 
   function computeStats(year) {
     const holidays = getPublicHolidays(year);
+    const paidDaysOff = getJoshuaPaidDaysOff(year);
     const schoolRanges = getSchoolHolidays(year);
     const ina = { withSfo: 0, withoutSfo: 0 };
     const joshua = { withSfo: 0, withoutSfo: 0 };
@@ -254,6 +306,7 @@
       const parent = getParent(date);
       const isHoliday = holidays.get(dateKey(date))?.type === 'holiday';
       if (isHoliday) continue; // public holiday — already off work
+      if (parent === 'joshua' && paidDaysOff.has(dateKey(date))) continue;
 
       const schoolName = getSchoolHolidayName(date, schoolRanges);
       if (!schoolName) continue; // school in session — no issue
@@ -300,7 +353,7 @@
   // Rendering
   // -------------------------------------------------------------------------
 
-  function renderMonth(year, monthIdx, holidays, schoolRanges, today) {
+  function renderMonth(year, monthIdx, holidays, paidDaysOff, schoolRanges, today) {
     const article = document.createElement('article');
     article.className = 'month';
     article.setAttribute('aria-label', `${CONFIG.monthLabels[monthIdx]} ${year}`);
@@ -331,7 +384,6 @@
     // Main grid: week numbers + day cells, row by row
     const grid = document.createElement('div');
     grid.className = 'month__grid';
-    grid.setAttribute('role', 'grid');
 
     const firstOfMonth = new Date(year, monthIdx, 1);
     const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
@@ -378,8 +430,9 @@
         }
 
         const date = new Date(year, monthIdx, dayNum);
-        const cell = document.createElement('div');
-        cell.setAttribute('role', 'gridcell');
+        const canTakeVacation = isVacationWorkday(date);
+        const cell = document.createElement(canTakeVacation ? 'button' : 'div');
+        if (canTakeVacation) cell.type = 'button';
 
         const parent = getParent(date);
         const isoDay = getISODay(date);
@@ -393,6 +446,10 @@
         if (holidayInfo) {
           classes.push(holidayInfo.type === 'holiday' ? 'cell--holiday' : 'cell--observance');
         }
+        const isPaidDayOff = paidDaysOff.has(dateKey(date));
+        if (isPaidDayOff) classes.push('cell--paid-day-off');
+        const key = dateKey(date);
+        if (state.vacationDays.has(key)) classes.push('cell--vacation');
 
         const schoolName = getSchoolHolidayName(date, schoolRanges);
         if (schoolName) {
@@ -417,10 +474,24 @@
           `hos ${parentName}`,
         ];
         if (holidayInfo) parts.push(holidayInfo.name);
+        if (isPaidDayOff) parts.push('Joshua har fri med løn');
         if (schoolName) parts.push(schoolName);
         if (sameDay(date, today)) parts.push('i dag');
         cell.setAttribute('aria-label', parts.join(', '));
         cell.setAttribute('title', parts.slice(1).join(' · '));
+        if (canTakeVacation) {
+          cell.setAttribute('aria-pressed', state.vacationDays.has(key) ? 'true' : 'false');
+          cell.setAttribute('aria-label', `${parts.join(', ')}, feriedag`);
+          cell.addEventListener('click', () => {
+            if (state.vacationDays.has(key)) state.vacationDays.delete(key);
+            else state.vacationDays.add(key);
+            const selected = state.vacationDays.has(key);
+            cell.classList.toggle('cell--vacation', selected);
+            cell.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            saveVacationDays();
+            renderVacationBalance();
+          });
+        }
 
         grid.appendChild(cell);
       }
@@ -436,15 +507,17 @@
 
     container.textContent = '';
     const holidays = getPublicHolidays(year);
+    const paidDaysOff = getJoshuaPaidDaysOff(year);
     const schoolRanges = getSchoolHolidays(year);
     const today = new Date();
 
     const frag = document.createDocumentFragment();
     for (let m = 0; m < 12; m++) {
-      frag.appendChild(renderMonth(year, m, holidays, schoolRanges, today));
+      frag.appendChild(renderMonth(year, m, holidays, paidDaysOff, schoolRanges, today));
     }
     container.appendChild(frag);
     renderStats(year);
+    renderVacationBalance();
   }
 
   // -------------------------------------------------------------------------
@@ -458,6 +531,7 @@
   }
 
   const state = { year: pickInitialYear() };
+  state.vacationDays = loadVacationDays(state.year);
 
   function setActiveButton(year) {
     const buttons = document.querySelectorAll('.year-nav button');
@@ -473,6 +547,7 @@
     const year = Number(btn.dataset.year);
     if (!CONFIG.yearRange.includes(year)) return;
     state.year = year;
+    state.vacationDays = loadVacationDays(year);
     setActiveButton(year);
     renderYear(year);
   }
